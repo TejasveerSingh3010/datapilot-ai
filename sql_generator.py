@@ -1,6 +1,7 @@
 import os
 import re
 import sqlite3
+from pathlib import Path
 
 from dotenv import load_dotenv
 from langchain_groq import ChatGroq
@@ -46,35 +47,25 @@ def extract_sql(text):
 
 
 def is_safe_query(sql):
+    """Only a single read query may run. execute_sql also opens the file read-only."""
 
-    sql_upper = sql.upper().strip()
-
-    forbidden = [
-        "INSERT",
-        "UPDATE",
-        "DELETE",
-        "DROP",
-        "ALTER",
-        "CREATE"
-    ]
-
-    for keyword in forbidden:
-
-        if re.search(
-            rf"\b{keyword}\b",
-            sql_upper
-        ):
-
-            return False
-
-    return True
+    return re.match(
+        r"(SELECT|WITH)\b",
+        sql.strip(),
+        re.IGNORECASE
+    ) is not None
 
 
 def execute_sql(sql, db_path):
 
+    conn = None
+
     try:
 
-        conn = sqlite3.connect(db_path)
+        # Read-only connection: SQLite itself refuses any write.
+        uri = Path(db_path).resolve().as_uri() + "?mode=ro"
+
+        conn = sqlite3.connect(uri, uri=True)
 
         cur = conn.cursor()
 
@@ -91,8 +82,6 @@ def execute_sql(sql, db_path):
                 for d in cur.description
             ]
 
-        conn.close()
-
         return True, {
             "columns": columns,
             "rows": rows
@@ -101,6 +90,12 @@ def execute_sql(sql, db_path):
     except Exception as e:
 
         return False, str(e)
+
+    finally:
+
+        if conn is not None:
+
+            conn.close()
 
 
 def generate_sql_with_correction(
@@ -132,7 +127,9 @@ User Question:
         else:
 
             prompt = f"""
-Previous SQL failed.
+Previous SQL failed:
+
+{sql}
 
 Error:
 {errors[-1]}
