@@ -73,7 +73,7 @@ Features a clean SaaS-style UI with:
 
 * LangChain
 * Groq API
-* Llama 3.3 70B Versatile
+* GPT-OSS 120B (set `GROQ_MODEL` to use another)
 
 ### Data Processing
 

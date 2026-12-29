@@ -11,7 +11,7 @@ load_dotenv()
 MAX_CORRECTION_ATTEMPTS = 3
 
 llm = ChatGroq(
-    model="llama-3.3-70b-versatile",
+    model=os.getenv("GROQ_MODEL", "openai/gpt-oss-120b"),
     temperature=0,
     api_key=os.getenv("GROQ_API_KEY")
 )
